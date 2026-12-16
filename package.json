@@ -1,6 +1,6 @@
 {
   "name": "@adogtame/shared",
-  "version": "0.2.0",
+  "version": "0.2.2",
   "description": "Librería compartida de Adogtame: errores, identidad, llamadas internas, eventos, outbox, adaptadores y contratos.",
   "type": "module",
   "main": "./dist/index.js",

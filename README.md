@@ -255,6 +255,7 @@ Cada servicio tiene **una Lambda suscrita directamente a los temas SNS** de los 
 ```ts
 const { suscribirFuncionASns } = await import("@adogtame/shared/sst");
 suscribirFuncionASns({
+  sst, aws,   // los globales de sst.config.ts
   nombre: "Events",
   funcion: { handler: "src/handlers/events.handler", timeout: "60 seconds", environment: { /* ... */ }, permissions: [/* ... */] },
   suscripciones: [{ nombre: "Requests", topicArn: topicArn("requests"), tipos: ["RescatistaAprobado"] }],
@@ -363,13 +364,14 @@ npm run build    # genera dist/ (se versiona)
 
 Para publicar una versión: `npm run build`, commit con `dist/`, etiqueta `vX.Y.Z` y `git push --tags`. Commits en español, convencionales.
 
-## CI y pruebas
-
-- Convenciones de pruebas de todos los repos: [`TESTING.md`](TESTING.md).
-- **CI** (`.github/workflows/ci.yml`): en cada *push* y *pull request* corre `npm ci`, `typecheck`, `npm test` y comprueba que `dist/` esté al día (`npm run build` y `git diff --exit-code -- dist`). Si falla ese paso, ejecuta `npm run build` y sube `dist/`. Esta librería no se despliega.
-## Cambios de la v0.2.0
+## Cambios de la v0.2.0 (v0.2.1 y v0.2.2: `suscribirFuncionASns` recibe `sst` y `aws` como argumento y suscribe por ARN)
 
 - Cookie `SameSite=Strict`, `verificarOrigen` nuevo (ver arriba) y aplicado por `crearApp`.
 - `crearConsumidorEventos` acepta SNS directo; `suscribirFuncionASns` para `sst.config.ts`; `crearIdempotenciaDynamo`.
 - `parsearCampos` / `detallesDeCampos` (claves desconocidas con su propio nombre) y `conErroresComoDependencia` (envoltorio del cliente interno), antes locales en Auth y Requests.
 - Contratos: `PerroCandidato.descripcion` (opcional) y `PerroTarjeta` (resumen con `fechaNacimiento`, `tamano` y `sexo`) como resultado de `listarPerrosDePublicador`.
+
+## CI y pruebas
+
+- Convenciones de pruebas de todos los repos: [`TESTING.md`](TESTING.md).
+- **CI** (`.github/workflows/ci.yml`): en cada *push* y *pull request* corre `npm ci`, `typecheck`, `npm test` y comprueba que `dist/` esté al día (`npm run build` y `git diff --exit-code -- dist`). Si falla ese paso, ejecuta `npm run build` y sube `dist/`. Esta librería no se despliega.
