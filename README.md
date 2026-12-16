@@ -372,3 +372,8 @@ Para publicar una versión: `npm run build`, commit con `dist/`, etiqueta `vX.Y.
 - Contratos: `PerroCandidato.descripcion` (opcional) y `PerroTarjeta` (resumen con `fechaNacimiento`, `tamano` y `sexo`) como resultado de `listarPerrosDePublicador`.
 - v0.2.1 y v0.2.2: `suscribirFuncionASns` recibe `sst` y `aws` como argumento y suscribe la función por su ARN.
 - v0.2.3: `conErroresComoDependencia` con `errores: "todos"` responde siempre 503 (o `estado`) con el mensaje dado.
+
+## CI y pruebas
+
+- Convenciones de pruebas de todos los repos: [`TESTING.md`](TESTING.md).
+- **CI** (`.github/workflows/ci.yml`): en cada *push* y *pull request* corre `npm ci`, `typecheck`, `npm test` y comprueba que `dist/` esté al día (`npm run build` y `git diff --exit-code -- dist`). Si falla ese paso, ejecuta `npm run build` y sube `dist/`. Esta librería no se despliega.
