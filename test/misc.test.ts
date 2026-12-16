@@ -71,3 +71,21 @@ describe("identidad y contratos", () => {
     assert.ok(!eventosSchemas.CorreoSolicitado.safeParse({ ...base, datos: { plantilla: "otra", para: "a@b.com", datos: {} } }).success);
   });
 });
+
+describe("idempotencia en DynamoDB", () => {
+  test("guarda EVENT#<id> con TTL y lo reconoce", async () => {
+    const { crearIdempotenciaDynamo } = await import("../src/idempotencia-dynamo.js");
+    const items = new Map<string, Record<string, unknown>>();
+    const cliente = {
+      send: async (c: any) => {
+        if (c.constructor.name === "PutCommand") items.set(c.input.Item.pk, c.input.Item);
+        return { Item: c.constructor.name === "GetCommand" ? items.get(c.input.Key.pk) : undefined };
+      },
+    };
+    const i = crearIdempotenciaDynamo(cliente, "t", { ahora: () => new Date("2026-01-01T00:00:00Z"), dias: 1 });
+    assert.equal(await i.yaProcesado("a"), false);
+    await i.marcarProcesado("a");
+    assert.equal(await i.yaProcesado("a"), true);
+    assert.equal(items.get("EVENT#a")?.expiraEn, Math.floor(Date.parse("2026-01-02T00:00:00Z") / 1000));
+  });
+});

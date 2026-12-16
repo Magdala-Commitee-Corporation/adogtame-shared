@@ -5,7 +5,7 @@ Librería compartida de Adogtame (TypeScript, ESM). La usan los cuatro microserv
 ## Instalación
 
 ```bash
-npm install github:Magdala-Commitee-Corporation/adogtame-shared#v0.1.0
+npm install github:Magdala-Commitee-Corporation/adogtame-shared#v0.2.0
 ```
 
 `dist/` está versionado, así que no hace falta compilar. Cada versión lleva una etiqueta (`v0.x.y`); se actualiza cambiando la etiqueta. Requiere en el servicio: `hono`, `zod` y, si usa Drizzle, `drizzle-orm` (son *peer dependencies*; `zod` y `hono` deben ser **una sola copia**, por eso no se duplican). Para las pruebas locales con otra copia de la librería, instala con `npm install ../adogtame-shared --install-links` (sin enlace simbólico).
@@ -14,10 +14,12 @@ npm install github:Magdala-Commitee-Corporation/adogtame-shared#v0.1.0
 
 | Importación | Contenido |
 |---|---|
-| `@adogtame/shared` | Errores, identidad y guardas, `crearApp`, validación, registro, `parsear` y todos los contratos. |
+| `@adogtame/shared` | Errores, identidad y guardas, cookie de sesión, `verificarOrigen`, `crearApp`, validación, registro, `parsear`/`parsearCampos` y todos los contratos. |
 | `@adogtame/shared/contracts` | Solo los contratos (zod): operaciones internas, eventos, identidad. |
 | `@adogtame/shared/internal` | `crearClienteInterno`, `crearManejadorInterno`. |
-| `@adogtame/shared/events` | `crearPublicadorSns`, `crearConsumidorSqs`. |
+| `@adogtame/shared/events` | `crearPublicadorSns`, `crearConsumidorEventos` (SNS directo y SQS). |
+| `@adogtame/shared/idempotencia-dynamo` | `crearIdempotenciaDynamo`: `EVENT#<id>` con TTL en una tabla de DynamoDB. |
+| `@adogtame/shared/sst` | `suscribirFuncionASns`: función suscrita a temas SNS con filtro, reintentos y DLQ (para `sst.config.ts`). |
 | `@adogtame/shared/outbox` | Outbox con Drizzle (Auth, Dogs). |
 | `@adogtame/shared/outbox-dynamo` | Outbox con DynamoDB (Requests). |
 | `@adogtame/shared/email` | Adaptador SES y plantillas. |
@@ -121,7 +123,11 @@ Forma exacta de `c.var.identidad` (tipo `Identidad`):
 }
 ```
 
-`c.var.requestId` trae el identificador de la petición (cabecera `x-request-id` o el de API Gateway). Guardas: `requiereSesion()` (401 `NO_AUTENTICADO`), `requiereRol(...roles)` (401 sin sesión, 403 `SIN_PERMISO` con otro rol), `requiereAdoptante()` (MIEMBRO, RESCATISTA o ADMINISTRADOR) y la función `esAdoptante(identidad)`. Contra CSRF, `verificarOrigen(["https://dev.adogtame.vieerr.xyz"])` rechaza con 403 las peticiones que cambian datos y traen otro `Origin`.
+`c.var.requestId` trae el identificador de la petición (cabecera `x-request-id` o el de API Gateway). Guardas: `requiereSesion()` (401 `NO_AUTENTICADO`), `requiereRol(...roles)` (401 sin sesión, 403 `SIN_PERMISO` con otro rol), `requiereAdoptante()` (MIEMBRO, RESCATISTA o ADMINISTRADOR) y la función `esAdoptante(identidad)`. **Cookie de sesión** (`cookieDeSesion`, `cookieCerrada`, `leerTokenDeCookies`, `COOKIE_SESION`): `adog_sesion; HttpOnly; Secure; SameSite=Strict; Path=/`. Con `Strict` el navegador no envía la cookie en la primera navegación que llega desde otro sitio (por ejemplo, al abrir el enlace de un correo): la web se abre sin sesión y el usuario la ve al navegar dentro del sitio. Los flujos de correo van con *token*, así que no les afecta.
+
+**CSRF** (`verificarOrigen`, que `crearApp` ya aplica a todas las rutas; `crearApp(servicio, logger, { origenes: false })` lo desactiva): en `POST`, `PUT`, `PATCH` y `DELETE` (todo menos `GET`, `HEAD` y `OPTIONS`):
+- con `Origin`, debe ser uno de `https://dev.adogtame.vieerr.xyz`, `https://adogtame.vieerr.xyz` o `http://localhost:5173`; si no, 403 `SIN_PERMISO`;
+- sin `Origin`, pasa solo si la petición **no trae la cookie de sesión** (un navegador siempre envía `Origin` en estas peticiones; quien trae cookie y no `Origin` no es la web). Las llamadas sin cookie (`curl`, inicio de sesión, registro) siguen funcionando porque no hay sesión que abusar. Un cliente que no es navegador y quiere usar la cookie debe enviar `Origin` con un valor permitido.
 
 En el contexto del autorizador todo son cadenas (`idUsuario`, `rol`, `idPersona`, `idRefugio`, vacías para un visitante); `identidadDeContexto` y `contextoDeIdentidad` convierten en ambos sentidos. Ante un contexto sin rol válido, la petición se trata como visitante.
 
@@ -244,12 +250,23 @@ await outbox.publicarPendientes(publicar);   // tras responder la petición
 
 ### 6. Consumir eventos
 
-Cada servicio tiene una cola SQS propia suscrita al tema del publicador con filtro por `tipo` y una DLQ (ver `sst.config.ts` de `adogtame-auth-ms`). `crearConsumidorSqs` devuelve el manejador de la Lambda de la cola:
+Cada servicio tiene **una Lambda suscrita directamente a los temas SNS** de los publicadores, con filtro por `tipo`; no hay colas intermedias ni *event source mappings* (sin sondeo, sin costo en reposo). Lambda reintenta la invocación asíncrona 2 veces y, agotados, deja el evento en una cola SQS de fallos (DLQ sin consumidor, gratis). En `sst.config.ts`:
 
 ```ts
-import { crearConsumidorSqs } from "@adogtame/shared/events";
+const { suscribirFuncionASns } = await import("@adogtame/shared/sst");
+suscribirFuncionASns({
+  nombre: "Events",
+  funcion: { handler: "src/handlers/events.handler", timeout: "60 seconds", environment: { /* ... */ }, permissions: [/* ... */] },
+  suscripciones: [{ nombre: "Requests", topicArn: topicArn("requests"), tipos: ["RescatistaAprobado"] }],
+});
+```
 
-export const handler = crearConsumidorSqs({
+`crearConsumidorEventos` devuelve el manejador de esa Lambda y acepta tanto SNS (`Records[].Sns`) como SQS (`crearConsumidorSqs` es el nombre anterior):
+
+```ts
+import { crearConsumidorEventos } from "@adogtame/shared/events";
+
+export const handler = crearConsumidorEventos({
   servicio: "dogs",
   idempotencia: {                        // opcional: guarda los idEvento ya procesados
     yaProcesado: async (idEvento) => /* SELECT */ false,
@@ -266,7 +283,7 @@ export const handler = crearConsumidorSqs({
 });
 ```
 
-Qué hace por cada registro: lee el evento (con o sin envoltorio de SNS), lo valida con su esquema (un evento inválido se descarta con error en el registro), omite los tipos sin manejador, omite el `idEvento` ya procesado, y si el manejador declara `entidad` omite el evento **más antiguo** que el último aplicado a esa entidad (los eventos pueden llegar desordenados). Dentro de un lote ordena por `fecha`. Si un manejador lanza, solo ese registro vuelve a la cola (`batchItemFailures`) y tras 5 intentos va a la DLQ. Los manejadores deben ser idempotentes de todos modos (la clave de negocio está en el catálogo: id de la solicitud, del usuario...). `timeout` de la función: 60 s.
+Qué hace por cada registro: lee el evento (con o sin envoltorio de SNS), lo valida con su esquema (un evento inválido se descarta con error en el registro), omite los tipos sin manejador, omite el `idEvento` ya procesado, y si el manejador declara `entidad` omite el evento **más antiguo** que el último aplicado a esa entidad (los eventos pueden llegar desordenados). Dentro de un lote ordena por `fecha`. Si un manejador lanza: con SNS el resto del lote se procesa y se lanza el error (Lambda reintenta y, agotados los intentos, va a la DLQ); con SQS solo ese registro vuelve a la cola (`batchItemFailures`). Los manejadores deben ser idempotentes de todos modos (la clave de negocio está en el catálogo: id de la solicitud, del usuario...). `timeout` de la función: 60 s.
 
 #### Eventos (`datos` por tipo)
 
@@ -350,3 +367,9 @@ Para publicar una versión: `npm run build`, commit con `dist/`, etiqueta `vX.Y.
 
 - Convenciones de pruebas de todos los repos: [`TESTING.md`](TESTING.md).
 - **CI** (`.github/workflows/ci.yml`): en cada *push* y *pull request* corre `npm ci`, `typecheck`, `npm test` y comprueba que `dist/` esté al día (`npm run build` y `git diff --exit-code -- dist`). Si falla ese paso, ejecuta `npm run build` y sube `dist/`. Esta librería no se despliega.
+## Cambios de la v0.2.0
+
+- Cookie `SameSite=Strict`, `verificarOrigen` nuevo (ver arriba) y aplicado por `crearApp`.
+- `crearConsumidorEventos` acepta SNS directo; `suscribirFuncionASns` para `sst.config.ts`; `crearIdempotenciaDynamo`.
+- `parsearCampos` / `detallesDeCampos` (claves desconocidas con su propio nombre) y `conErroresComoDependencia` (envoltorio del cliente interno), antes locales en Auth y Requests.
+- Contratos: `PerroCandidato.descripcion` (opcional) y `PerroTarjeta` (resumen con `fechaNacimiento`, `tamano` y `sexo`) como resultado de `listarPerrosDePublicador`.

@@ -2,7 +2,7 @@ import { Hono, type ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { ZodError } from "zod";
 import { ApiError, dependenciaNoDisponible, errorInterno, esBaseNoDisponible, noEncontrado } from "./errors.js";
-import { type EntornoIdentidad, identidad } from "./identity.js";
+import { type EntornoIdentidad, identidad, verificarOrigen } from "./identity.js";
 import { type Logger, crearLogger } from "./logger.js";
 import { detallesDeZod } from "./parsear.js";
 
@@ -40,11 +40,17 @@ export const rutaNoEncontrada = () => {
 
 /**
  * Crea la app de Hono de un servicio ya configurada: middleware `identidad()` en todas las rutas,
+ * comprobación de `Origin` contra CSRF (`verificarOrigen`; `origenes: false` la desactiva),
  * `onError` y `notFound` con el contrato de errores. Las rutas públicas ven `c.var.identidad` (o `null`).
  */
-export const crearApp = <E extends EntornoIdentidad = EntornoIdentidad>(servicio: string, logger?: Logger) => {
+export const crearApp = <E extends EntornoIdentidad = EntornoIdentidad>(
+  servicio: string,
+  logger?: Logger,
+  opciones: { origenes?: readonly string[] | false } = {},
+) => {
   const app = new Hono<E>();
   app.use("*", identidad<E>());
+  if (opciones.origenes !== false) app.use("*", verificarOrigen(opciones.origenes));
   app.onError(manejarErrores(servicio, logger));
   app.notFound(() => rutaNoEncontrada());
   return app;

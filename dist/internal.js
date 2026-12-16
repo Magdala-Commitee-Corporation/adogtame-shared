@@ -97,3 +97,25 @@ export const crearManejadorInterno = (servicio, operaciones, opciones = {}) => {
         }
     };
 };
+/**
+ * Un error interno del otro servicio no es un error de esta petición: se informa como
+ * `DEPENDENCIA_NO_DISPONIBLE` (adog_MS.md §2.3). Conserva el resto de la interfaz del cliente.
+ */
+export const conErroresComoDependencia = (cliente, opciones = {}) => ({
+    ...cliente,
+    llamar: async (...args) => {
+        try {
+            return await cliente.llamar(...args);
+        }
+        catch (error) {
+            const interno = error instanceof ApiError && error.codigo === "ERROR_INTERNO";
+            if (opciones.errores === "todos" || interno) {
+                opciones.alFallar?.(error);
+                if (error instanceof ApiError && error.codigo === "DEPENDENCIA_NO_DISPONIBLE")
+                    throw error;
+                throw dependenciaNoDisponible(opciones.estado ?? (interno ? 502 : 503), opciones.mensaje);
+            }
+            throw error;
+        }
+    },
+});
