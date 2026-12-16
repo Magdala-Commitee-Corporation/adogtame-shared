@@ -364,7 +364,7 @@ npm run build    # genera dist/ (se versiona)
 
 Para publicar una versión: `npm run build`, commit con `dist/`, etiqueta `vX.Y.Z` y `git push --tags`. Commits en español, convencionales.
 
-## Cambios de la v0.2.0 (y v0.2.1: `suscribirFuncionASns` recibe `sst` y `aws` como argumento)
+## Cambios de la v0.2.0 (v0.2.1 y v0.2.2: `suscribirFuncionASns` recibe `sst` y `aws` como argumento y suscribe por ARN)
 
 - Cookie `SameSite=Strict`, `verificarOrigen` nuevo (ver arriba) y aplicado por `crearApp`.
 - `crearConsumidorEventos` acepta SNS directo; `suscribirFuncionASns` para `sst.config.ts`; `crearIdempotenciaDynamo`.

@@ -61,7 +61,7 @@ export const suscribirFuncionASns = (opciones: OpcionesFuncionSns) => {
     destinationConfig: { onFailure: { destination: dlq.arn } },
   });
   const suscripciones = opciones.suscripciones.map((s) =>
-    sst.aws.SnsTopic.subscribe(`${opciones.nombre}${s.nombre}`, s.topicArn, funcion, { filter: { tipo: s.tipos } }),
+    sst.aws.SnsTopic.subscribe(`${opciones.nombre}${s.nombre}`, s.topicArn, funcion.arn, { filter: { tipo: s.tipos } }),
   );
   return { funcion, dlq, asincrona, suscripciones };
 };

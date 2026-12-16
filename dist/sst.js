@@ -34,6 +34,6 @@ export const suscribirFuncionASns = (opciones) => {
         maximumEventAgeInSeconds: opciones.edadMaximaSegundos ?? 3600,
         destinationConfig: { onFailure: { destination: dlq.arn } },
     });
-    const suscripciones = opciones.suscripciones.map((s) => sst.aws.SnsTopic.subscribe(`${opciones.nombre}${s.nombre}`, s.topicArn, funcion, { filter: { tipo: s.tipos } }));
+    const suscripciones = opciones.suscripciones.map((s) => sst.aws.SnsTopic.subscribe(`${opciones.nombre}${s.nombre}`, s.topicArn, funcion.arn, { filter: { tipo: s.tipos } }));
     return { funcion, dlq, asincrona, suscripciones };
 };
