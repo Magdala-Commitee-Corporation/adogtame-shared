@@ -1,0 +1,83 @@
+{
+  "name": "@adogtame/shared",
+  "version": "0.1.0",
+  "description": "Librería compartida de Adogtame: errores, identidad, llamadas internas, eventos, outbox, adaptadores y contratos.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./contracts": {
+      "types": "./dist/contracts/index.d.ts",
+      "default": "./dist/contracts/index.js"
+    },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "default": "./dist/internal.js"
+    },
+    "./events": {
+      "types": "./dist/events.d.ts",
+      "default": "./dist/events.js"
+    },
+    "./outbox": {
+      "types": "./dist/outbox-drizzle.d.ts",
+      "default": "./dist/outbox-drizzle.js"
+    },
+    "./outbox-dynamo": {
+      "types": "./dist/outbox-dynamo.d.ts",
+      "default": "./dist/outbox-dynamo.js"
+    },
+    "./email": {
+      "types": "./dist/adapters/email.d.ts",
+      "default": "./dist/adapters/email.js"
+    },
+    "./storage": {
+      "types": "./dist/adapters/storage.d.ts",
+      "default": "./dist/adapters/storage.js"
+    },
+    "./ai": {
+      "types": "./dist/adapters/ai.d.ts",
+      "default": "./dist/adapters/ai.js"
+    },
+    "./testing": {
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1176.0",
+    "@aws-sdk/client-lambda": "^3.1176.0",
+    "@aws-sdk/client-s3": "^3.1176.0",
+    "@aws-sdk/client-sesv2": "^3.1176.0",
+    "@aws-sdk/client-sns": "^3.1176.0",
+    "@aws-sdk/lib-dynamodb": "^3.1176.0",
+    "@types/aws-lambda": "^8.10.164"
+  },
+  "peerDependencies": {
+    "drizzle-orm": "^0.45.0",
+    "hono": "^4.13.0",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.0",
+    "@types/aws-lambda": "^8.10.164",
+    "@types/node": "^26.6.6",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.21",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
+  }
+}
