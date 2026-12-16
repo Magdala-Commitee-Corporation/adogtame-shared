@@ -370,3 +370,8 @@ Para publicar una versión: `npm run build`, commit con `dist/`, etiqueta `vX.Y.
 - `crearConsumidorEventos` acepta SNS directo; `suscribirFuncionASns` para `sst.config.ts`; `crearIdempotenciaDynamo`.
 - `parsearCampos` / `detallesDeCampos` (claves desconocidas con su propio nombre) y `conErroresComoDependencia` (envoltorio del cliente interno), antes locales en Auth y Requests.
 - Contratos: `PerroCandidato.descripcion` (opcional) y `PerroTarjeta` (resumen con `fechaNacimiento`, `tamano` y `sexo`) como resultado de `listarPerrosDePublicador`.
+
+## CI y pruebas
+
+- Convenciones de pruebas de todos los repos: [`TESTING.md`](TESTING.md).
+- **CI** (`.github/workflows/ci.yml`): en cada *push* y *pull request* corre `npm ci`, `typecheck`, `npm test` y comprueba que `dist/` esté al día (`npm run build` y `git diff --exit-code -- dist`). Si falla ese paso, ejecuta `npm run build` y sube `dist/`. Esta librería no se despliega.
