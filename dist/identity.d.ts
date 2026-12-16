@@ -30,8 +30,29 @@ export declare const requiereSesion: <E extends EntornoIdentidad = EntornoIdenti
 export declare const requiereRol: <E extends EntornoIdentidad = EntornoIdentidad>(...roles: Rol[]) => import("hono").MiddlewareHandler<E, string, {}, Response>;
 /** Exige sesión y rol de Adoptante (MIEMBRO, RESCATISTA o ADMINISTRADOR). */
 export declare const requiereAdoptante: <E extends EntornoIdentidad = EntornoIdentidad>() => import("hono").MiddlewareHandler<E, string, {}, Response>;
+/** Nombre de la cookie de sesión (adog_MS.md §3.2). */
+export declare const COOKIE_SESION = "adog_sesion";
 /**
- * Defensa contra CSRF (adog_ARCH.md §4.5): en peticiones que cambian datos, si llega la cabecera
- * `Origin` debe estar en la lista. Sin `Origin` (llamadas que no son de navegador) se permite.
+ * `Set-Cookie` de la sesión: `HttpOnly; Secure; SameSite=Strict; Path=/`. Sin `Max-Age` fijo: la
+ * inactividad la controla el servidor. Con `Strict` el navegador no envía la cookie en la primera
+ * navegación que llega desde otro sitio (por ejemplo, al abrir un enlace de un correo); los flujos de
+ * correo funcionan igual porque van con *token*.
  */
-export declare const verificarOrigen: (permitidos: string[]) => import("hono").MiddlewareHandler<any, string, {}, Response>;
+export declare const cookieDeSesion: (token: string) => string;
+export declare const cookieCerrada: () => string;
+/** Lee la cookie de sesión de un evento de API Gateway (payload 2.0: `cookies[]` o cabecera `cookie`). */
+export declare const leerTokenDeCookies: (evento: {
+    cookies?: string[];
+    headers?: Record<string, string | undefined>;
+}) => string | undefined;
+/** Orígenes de la aplicación web (dev, producción y el servidor de desarrollo local). */
+export declare const ORIGENES_PERMITIDOS: readonly string[];
+/**
+ * Defensa contra CSRF (adog_ARCH.md §4.5) en peticiones que cambian datos (todo menos GET, HEAD y OPTIONS):
+ * - Con cabecera `Origin`: debe estar en la lista; si no, 403 `SIN_PERMISO`.
+ * - Sin `Origin`: se permite solo si la petición **no** trae la cookie de sesión. Un navegador siempre envía
+ *   `Origin` en estas peticiones, de modo que quien llega con la cookie pero sin `Origin` no es la web:
+ *   se rechaza. Las llamadas sin cookie (`curl`, otros servicios, inicio de sesión y registro desde
+ *   herramientas) siguen funcionando porque no hay sesión que abusar.
+ */
+export declare const verificarOrigen: (permitidos?: readonly string[]) => import("hono").MiddlewareHandler<any, string, {}, Response>;

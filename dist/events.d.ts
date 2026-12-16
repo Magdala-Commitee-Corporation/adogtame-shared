@@ -1,5 +1,5 @@
 import { SNSClient } from "@aws-sdk/client-sns";
-import type { SQSBatchResponse, SQSEvent } from "aws-lambda";
+import type { SNSEvent, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import { type EventoDe, type TipoEvento } from "./contracts/eventos.js";
 import { type Logger } from "./logger.js";
 /** Evento listo para publicar: `{ idEvento, tipo, fecha, datos }` (adog_ARCH.md §4.2). */
@@ -48,13 +48,23 @@ export declare const leerEvento: (cuerpo: string) => {
     tipoAtributo?: string;
 };
 /**
- * Crea el manejador de Lambda de una cola SQS. Por cada registro: valida el evento con su esquema,
- * descarta el ya procesado (`idempotencia`), descarta el más antiguo que el último aplicado a la
- * entidad (`orden`), ejecuta el manejador y marca como procesado. Los tipos sin manejador se
- * ignoran. Si un registro falla, solo ese vuelve a la cola (`batchItemFailures`); tras 5 intentos
- * va a la DLQ. Un evento con formato inválido se descarta (no se reintenta).
+ * Crea el manejador de Lambda de un consumidor de eventos. Acepta los dos orígenes:
+ * - **SNS directo** (`Records[].Sns`, suscripción de Lambda al tema): si algún registro falla, lanza el error
+ *   después de procesar los demás para que Lambda reintente la invocación (asíncrona, 2 reintentos) y, agotados,
+ *   la deje en la DLQ de fallos. La idempotencia evita repetir lo ya aplicado.
+ * - **SQS** (`Records[].body`): devuelve `batchItemFailures`; solo el registro fallido vuelve a la cola.
+ *
+ * Por cada registro: valida el evento con su esquema, descarta el ya procesado (`idempotencia`), descarta el
+ * más antiguo que el último aplicado a la entidad (`orden`), ejecuta el manejador y marca como procesado.
+ * Los tipos sin manejador se ignoran. Un evento con formato inválido se descarta (no se reintenta).
  *
  * @example
- * export const handler = crearConsumidorSqs({ servicio: "auth", manejadores: { RescatistaAprobado: aplicarRol } });
+ * export const handler = crearConsumidorEventos({ servicio: "auth", manejadores: { RescatistaAprobado: aplicarRol } });
  */
-export declare const crearConsumidorSqs: (opciones: OpcionesConsumidor) => (event: SQSEvent) => Promise<SQSBatchResponse>;
+export declare const crearConsumidorEventos: (opciones: OpcionesConsumidor) => {
+    (event: SQSEvent): Promise<SQSBatchResponse>;
+    (event: SNSEvent): Promise<void>;
+    (event: SQSEvent | SNSEvent): Promise<SQSBatchResponse | void>;
+};
+/** Nombre anterior (v0.1.0). Igual que `crearConsumidorEventos`; acepta SQS y SNS. */
+export declare const crearConsumidorSqs: typeof crearConsumidorEventos;

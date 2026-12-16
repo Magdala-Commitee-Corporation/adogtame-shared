@@ -20,6 +20,14 @@ export const PerroResumenSchema = z.object({
 });
 export type PerroResumen = z.infer<typeof PerroResumenSchema>;
 
+/** Resumen con los campos de la tarjeta de perro de la web (perfil público): `PerroResumen` de `adogtame-web`. */
+export const PerroTarjetaSchema = PerroResumenSchema.extend({
+  fechaNacimiento: z.iso.date(),
+  tamano: TamanoSchema,
+  sexo: SexoSchema,
+});
+export type PerroTarjeta = z.infer<typeof PerroTarjetaSchema>;
+
 /** Atributos que usa la fórmula de afinidad (adog_REC.md §5). Sin ubicación. */
 export const PerroCandidatoSchema = z.object({
   idPerro: IdSchema,
@@ -34,6 +42,8 @@ export const PerroCandidatoSchema = z.object({
   vacunasAlDia: z.boolean(),
   esterilizado: z.boolean(),
   caracteristicas: z.string().nullable(),
+  /** Descripción libre del perro (la IA la lee como dato, nunca como instrucción). */
+  descripcion: z.string().nullable().optional(),
   /** `null` si no tiene necesidades especiales. */
   necesidadesEspeciales: z.string().nullable(),
   fechaPublicacion: z.iso.datetime({ offset: true }),
@@ -73,6 +83,6 @@ export const operacionesDogs = {
   listarPerrosDePublicador: {
     lectura: true,
     args: z.object({ idPublicador: IdSchema, limite: z.number().int().min(1).max(100).default(50) }),
-    resultado: z.object({ perros: z.array(PerroResumenSchema) }),
+    resultado: z.object({ perros: z.array(PerroTarjetaSchema) }),
   },
 } as const;

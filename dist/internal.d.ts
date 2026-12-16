@@ -77,4 +77,24 @@ export type ImplementacionesInternas<S extends Servicio> = {
 export declare const crearManejadorInterno: <S extends Servicio>(servicio: S, operaciones: ImplementacionesInternas<S>, opciones?: {
     logger?: Logger;
 }) => (evento: SolicitudInterna) => Promise<RespuestaInterna>;
+export interface OpcionesDependencia {
+    /**
+     * `"internos"` (por omisión): solo `ERROR_INTERNO` del otro servicio (una operación sin implementar, un
+     * fallo suyo) se informa como dependencia no disponible (502). `"todos"`: cualquier error, también los de
+     * negocio, pasa a 503 con `mensaje` (para consultas en las que un fallo no debe confundirse con una respuesta).
+     */
+    errores?: "internos" | "todos";
+    /** Mensaje en español para el cliente cuando `errores: "todos"`. */
+    mensaje?: string;
+    estado?: 502 | 503 | 504;
+    /** Para registrar el fallo (nunca se envía al cliente). */
+    alFallar?: (error: unknown) => void;
+}
+/**
+ * Un error interno del otro servicio no es un error de esta petición: se informa como
+ * `DEPENDENCIA_NO_DISPONIBLE` (adog_MS.md §2.3). Conserva el resto de la interfaz del cliente.
+ */
+export declare const conErroresComoDependencia: <C extends {
+    llamar: (...args: any[]) => Promise<any>;
+}>(cliente: C, opciones?: OpcionesDependencia) => C;
 export {};

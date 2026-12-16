@@ -31,6 +31,30 @@ export declare const PerroResumenSchema: z.ZodObject<{
     fechaPublicacion: z.ZodISODateTime;
 }, z.core.$strip>;
 export type PerroResumen = z.infer<typeof PerroResumenSchema>;
+/** Resumen con los campos de la tarjeta de perro de la web (perfil público): `PerroResumen` de `adogtame-web`. */
+export declare const PerroTarjetaSchema: z.ZodObject<{
+    idPerro: z.ZodUUID;
+    nombre: z.ZodString;
+    estado: z.ZodEnum<{
+        adoptado: "adoptado";
+        disponible: "disponible";
+    }>;
+    idPublicador: z.ZodUUID;
+    publicadorEliminado: z.ZodBoolean;
+    fotoPrincipal: z.ZodNullable<z.ZodString>;
+    fechaPublicacion: z.ZodISODateTime;
+    fechaNacimiento: z.ZodISODate;
+    tamano: z.ZodEnum<{
+        grande: "grande";
+        mediano: "mediano";
+        pequeno: "pequeno";
+    }>;
+    sexo: z.ZodEnum<{
+        hembra: "hembra";
+        macho: "macho";
+    }>;
+}, z.core.$strip>;
+export type PerroTarjeta = z.infer<typeof PerroTarjetaSchema>;
 /** Atributos que usa la fórmula de afinidad (adog_REC.md §5). Sin ubicación. */
 export declare const PerroCandidatoSchema: z.ZodObject<{
     idPerro: z.ZodUUID;
@@ -56,6 +80,7 @@ export declare const PerroCandidatoSchema: z.ZodObject<{
     vacunasAlDia: z.ZodBoolean;
     esterilizado: z.ZodBoolean;
     caracteristicas: z.ZodNullable<z.ZodString>;
+    descripcion: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     necesidadesEspeciales: z.ZodNullable<z.ZodString>;
     fechaPublicacion: z.ZodISODateTime;
     fotoPrincipal: z.ZodNullable<z.ZodString>;
@@ -121,6 +146,7 @@ export declare const operacionesDogs: {
                 vacunasAlDia: z.ZodBoolean;
                 esterilizado: z.ZodBoolean;
                 caracteristicas: z.ZodNullable<z.ZodString>;
+                descripcion: z.ZodOptional<z.ZodNullable<z.ZodString>>;
                 necesidadesEspeciales: z.ZodNullable<z.ZodString>;
                 fechaPublicacion: z.ZodISODateTime;
                 fotoPrincipal: z.ZodNullable<z.ZodString>;
@@ -165,6 +191,16 @@ export declare const operacionesDogs: {
                 publicadorEliminado: z.ZodBoolean;
                 fotoPrincipal: z.ZodNullable<z.ZodString>;
                 fechaPublicacion: z.ZodISODateTime;
+                fechaNacimiento: z.ZodISODate;
+                tamano: z.ZodEnum<{
+                    grande: "grande";
+                    mediano: "mediano";
+                    pequeno: "pequeno";
+                }>;
+                sexo: z.ZodEnum<{
+                    hembra: "hembra";
+                    macho: "macho";
+                }>;
             }, z.core.$strip>>;
         }, z.core.$strip>;
     };

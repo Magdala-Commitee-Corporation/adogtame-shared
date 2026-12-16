@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { crearClienteInterno, crearManejadorInterno, type SolicitudInterna } from "../src/internal.js";
-import { noEncontrado } from "../src/errors.js";
+import { conErroresComoDependencia, crearClienteInterno, crearManejadorInterno, type SolicitudInterna } from "../src/internal.js";
+import { ApiError, noEncontrado } from "../src/errors.js";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
@@ -84,5 +84,19 @@ describe("cliente interno", () => {
     await assert.rejects(lento.llamar("crearCuentaRefugio", { idSolicitud: ID, correo: "a@b.com", refugio: { nombreInstitucion: "X", ubicacion: "Y", telefono: "0991234567" } }), (e: any) => e.status === 504);
     const sin = crearClienteInterno("auth", { llamante: "dogs", funcion: () => undefined });
     await assert.rejects(sin.llamar("existeCuentaConCorreo", { correo: "a@b.com" }), (e: any) => e.status === 503);
+  });
+});
+
+describe("conErroresComoDependencia", () => {
+  const falla = (error: unknown) => ({ llamar: async () => { throw error; } });
+  test("ERROR_INTERNO del otro servicio pasa a 502; un error de negocio se conserva", async () => {
+    await assert.rejects(conErroresComoDependencia(falla(new ApiError(500, "ERROR_INTERNO", "x"))).llamar(), (e: ApiError) => e.status === 502 && e.codigo === "DEPENDENCIA_NO_DISPONIBLE");
+    await assert.rejects(conErroresComoDependencia(falla(new ApiError(404, "NO_ENCONTRADO", "x"))).llamar(), (e: ApiError) => e.status === 404);
+  });
+  test("con errores: todos cualquier fallo es 503 con el mensaje dado y se registra", async () => {
+    const vistos: unknown[] = [];
+    const c = conErroresComoDependencia(falla(new Error("boom")), { errores: "todos", mensaje: "No pudimos comprobarlo.", alFallar: (e) => vistos.push(e) });
+    await assert.rejects(c.llamar(), (e: ApiError) => e.status === 503 && e.message === "No pudimos comprobarlo.");
+    assert.equal(vistos.length, 1);
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "@adogtame/shared",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Librería compartida de Adogtame: errores, identidad, llamadas internas, eventos, outbox, adaptadores y contratos.",
   "type": "module",
   "main": "./dist/index.js",
@@ -45,6 +45,14 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
+    },
+    "./idempotencia-dynamo": {
+      "types": "./dist/idempotencia-dynamo.d.ts",
+      "default": "./dist/idempotencia-dynamo.js"
+    },
+    "./sst": {
+      "types": "./dist/sst.d.ts",
+      "default": "./dist/sst.js"
     }
   },
   "files": [
