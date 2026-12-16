@@ -364,12 +364,14 @@ npm run build    # genera dist/ (se versiona)
 
 Para publicar una versión: `npm run build`, commit con `dist/`, etiqueta `vX.Y.Z` y `git push --tags`. Commits en español, convencionales.
 
-## Cambios de la v0.2.0 (v0.2.1 y v0.2.2: `suscribirFuncionASns` recibe `sst` y `aws` como argumento y suscribe por ARN)
+## Cambios de la v0.2.x
 
 - Cookie `SameSite=Strict`, `verificarOrigen` nuevo (ver arriba) y aplicado por `crearApp`.
 - `crearConsumidorEventos` acepta SNS directo; `suscribirFuncionASns` para `sst.config.ts`; `crearIdempotenciaDynamo`.
 - `parsearCampos` / `detallesDeCampos` (claves desconocidas con su propio nombre) y `conErroresComoDependencia` (envoltorio del cliente interno), antes locales en Auth y Requests.
 - Contratos: `PerroCandidato.descripcion` (opcional) y `PerroTarjeta` (resumen con `fechaNacimiento`, `tamano` y `sexo`) como resultado de `listarPerrosDePublicador`.
+- v0.2.1 y v0.2.2: `suscribirFuncionASns` recibe `sst` y `aws` como argumento y suscribe la función por su ARN.
+- v0.2.3: `conErroresComoDependencia` con `errores: "todos"` responde siempre 503 (o `estado`) con el mensaje dado.
 
 ## CI y pruebas
 
