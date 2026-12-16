@@ -4,11 +4,12 @@
  * fallos (DLQ, sin consumidor: no cuesta nada mientras está vacía). No hay colas intermedias ni *event source
  * mappings*, así que no hay sondeo ni costo en reposo.
  *
- * Usa los globales de SST (`sst`, `aws`), por eso se importa dentro de `run()`:
+ * Los globales de SST (`sst`, `aws`) no son visibles desde un módulo de `node_modules`: se pasan como argumento.
  *
  * ```ts
  * const { suscribirFuncionASns } = await import("@adogtame/shared/sst");
  * suscribirFuncionASns({
+ *   sst, aws,
  *   nombre: "Events",
  *   funcion: { handler: "src/handlers/events.handler", timeout: "60 seconds", link: [sessions], environment: {...}, permissions: [...] },
  *   suscripciones: [
@@ -27,6 +28,9 @@ export interface SuscripcionSns {
     tipos: string[];
 }
 export interface OpcionesFuncionSns {
+    /** Los globales `sst` y `aws` de `sst.config.ts`. */
+    sst: any;
+    aws: any;
     /** Nombre lógico de la función (y prefijo de la DLQ y de la configuración asíncrona). */
     nombre: string;
     /** Argumentos de `sst.aws.Function`: `handler`, `timeout`, `link`, `environment`, `permissions`... */
