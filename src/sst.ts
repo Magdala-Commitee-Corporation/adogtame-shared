@@ -4,11 +4,12 @@
  * fallos (DLQ, sin consumidor: no cuesta nada mientras está vacía). No hay colas intermedias ni *event source
  * mappings*, así que no hay sondeo ni costo en reposo.
  *
- * Usa los globales de SST (`sst`, `aws`), por eso se importa dentro de `run()`:
+ * Los globales de SST (`sst`, `aws`) no son visibles desde un módulo de `node_modules`: se pasan como argumento.
  *
  * ```ts
  * const { suscribirFuncionASns } = await import("@adogtame/shared/sst");
  * suscribirFuncionASns({
+ *   sst, aws,
  *   nombre: "Events",
  *   funcion: { handler: "src/handlers/events.handler", timeout: "60 seconds", link: [sessions], environment: {...}, permissions: [...] },
  *   suscripciones: [
@@ -29,6 +30,9 @@ export interface SuscripcionSns {
 }
 
 export interface OpcionesFuncionSns {
+  /** Los globales `sst` y `aws` de `sst.config.ts`. */
+  sst: any;
+  aws: any;
   /** Nombre lógico de la función (y prefijo de la DLQ y de la configuración asíncrona). */
   nombre: string;
   /** Argumentos de `sst.aws.Function`: `handler`, `timeout`, `link`, `environment`, `permissions`... */
@@ -42,9 +46,7 @@ export interface OpcionesFuncionSns {
 
 /** Crea la función, la DLQ, la configuración asíncrona y una suscripción por tema. Devuelve los recursos. */
 export const suscribirFuncionASns = (opciones: OpcionesFuncionSns) => {
-  const g = globalThis as unknown as { sst: any; aws: any };
-  const { sst, aws } = g;
-  if (!sst?.aws || !aws) throw new Error("suscribirFuncionASns solo funciona dentro de sst.config.ts (faltan los globales de SST).");
+  const { sst, aws } = opciones;
 
   const dlq = new sst.aws.Queue(`${opciones.nombre}Dlq`);
   const funcion = new sst.aws.Function(opciones.nombre, {
