@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { Hono } from "hono";
 import { z } from "zod";
-import { ApiError, conflicto, crearApp, esBaseNoDisponible, esViolacionUnica, estadoDeCodigo, parsear, requiereRol, requiereSesion, requiereAdoptante, verificarOrigen } from "../src/index.js";
+import { ApiError, conflicto, cookieCerrada, cookieDeSesion, leerTokenDeCookies, parsearCampos, crearApp, esBaseNoDisponible, esViolacionUnica, estadoDeCodigo, parsear, requiereRol, requiereSesion, requiereAdoptante, verificarOrigen } from "../src/index.js";
 import { entornoConIdentidad } from "../src/testing.js";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -116,5 +116,41 @@ describe("identidad y guardas", () => {
     assert.equal((await app.request("/x", { method: "POST", headers: { origin: "https://dev.adogtame.vieerr.xyz" } })).status, 200);
     assert.equal((await app.request("/x", { method: "POST" })).status, 200);
     assert.equal((await app.request("/x", { headers: { origin: "https://malo.com" } })).status, 200);
+  });
+
+  test("sin Origin pasa solo si no hay cookie de sesión; crearApp lo aplica con la lista por omisión", async () => {
+    const app = crearApp("t");
+    app.post("/x", (c) => c.json({ ok: true }));
+    const post = (headers: Record<string, string>) => app.request("/x", { method: "POST", headers });
+    assert.equal((await post({})).status, 200); // curl, otro servicio, login
+    assert.equal((await post({ origin: "https://dev.adogtame.vieerr.xyz" })).status, 200);
+    assert.equal((await post({ origin: "http://localhost:5173", cookie: "adog_sesion=abc" })).status, 200);
+    assert.equal((await post({ origin: "https://malo.com" })).status, 403);
+    const sinOrigen = await post({ cookie: "otra=1; adog_sesion=abc" });
+    assert.equal(sinOrigen.status, 403);
+    assert.equal((await json(sinOrigen)).codigo, "SIN_PERMISO");
+    assert.equal((await post({ cookie: "otra=1" })).status, 200);
+    const sin = crearApp("t", undefined, { origenes: false });
+    sin.post("/x", (c) => c.json({ ok: true }));
+    assert.equal((await sin.request("/x", { method: "POST", headers: { origin: "https://malo.com" } })).status, 200);
+  });
+
+  test("la cookie de sesión es Strict y se lee del evento", () => {
+    assert.match(cookieDeSesion("t"), /HttpOnly; Secure; SameSite=Strict; Path=\/$/);
+    assert.match(cookieCerrada(), /SameSite=Strict.*Max-Age=0/);
+    assert.equal(leerTokenDeCookies({ cookies: ["a=1", "adog_sesion=tok"] }), "tok");
+    assert.equal(leerTokenDeCookies({ headers: { cookie: "a=1; adog_sesion=t2" } }), "t2");
+    assert.equal(leerTokenDeCookies({ headers: {} }), undefined);
+  });
+
+  test("parsearCampos nombra las claves desconocidas", () => {
+    const esquema = z.object({ a: z.string() }).strict();
+    try {
+      parsearCampos(esquema, { a: "x", rol: "ADMINISTRADOR" });
+      assert.fail();
+    } catch (e) {
+      assert.equal((e as ApiError).status, 400);
+      assert.deepEqual((e as ApiError).detalles, [{ campo: "rol", mensaje: "Este campo no se puede enviar." }]);
+    }
   });
 });

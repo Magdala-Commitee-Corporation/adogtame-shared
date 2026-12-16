@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { crearConsumidorSqs, crearPublicadorSns, leerEvento } from "../src/events.js";
+import { crearConsumidorEventos, crearConsumidorSqs, crearPublicadorSns, leerEvento } from "../src/events.js";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 let seq = 0;
@@ -118,5 +118,53 @@ describe("consumidor SQS", () => {
     const r = await h(lote(malo, bueno));
     assert.deepEqual(r.batchItemFailures, [{ itemIdentifier: malo.messageId }]);
     assert.equal(vistos.size, 1);
+  });
+});
+
+describe("consumidor con SNS directo", () => {
+  const sns = (e: unknown, id = `s${++seq}`) => ({
+    EventSource: "aws:sns",
+    Sns: { MessageId: id, Message: JSON.stringify(e), MessageAttributes: { tipo: { Type: "String", Value: (e as any).tipo } } },
+  });
+  const ev = (idUsuario: string, fecha = "2026-01-01T00:00:00.000Z") => evento("CuentaEliminada", fecha, { idUsuario, fechaCambio: fecha });
+
+  test("procesa Records[].Sns y no devuelve nada", async () => {
+    const aplicados: string[] = [];
+    const h = crearConsumidorEventos({ servicio: "t", logger: silencioso, manejadores: { CuentaEliminada: async (e) => void aplicados.push(e.datos.idUsuario) } });
+    const r = await h({ Records: [sns(ev(ID))] } as never);
+    assert.equal((r as unknown), undefined);
+    assert.deepEqual(aplicados, [ID]);
+  });
+
+  test("un fallo lanza el error para que Lambda reintente, después de procesar el resto", async () => {
+    const otro = "22222222-2222-4222-8222-222222222222";
+    const aplicados: string[] = [];
+    const h = crearConsumidorEventos({
+      servicio: "t",
+      logger: silencioso,
+      manejadores: {
+        CuentaEliminada: async (e) => {
+          if (e.datos.idUsuario === ID) throw new Error("falla");
+          aplicados.push(e.datos.idUsuario);
+        },
+      },
+    });
+    await assert.rejects(h({ Records: [sns(ev(ID)), sns(ev(otro, "2026-01-01T00:00:01.000Z"))] } as never), /falla/);
+    assert.deepEqual(aplicados, [otro]);
+  });
+
+  test("toma el tipo del atributo si el cuerpo no lo trae y respeta la idempotencia", async () => {
+    const vistos = new Set<string>();
+    let n = 0;
+    const h = crearConsumidorEventos({
+      servicio: "t",
+      logger: silencioso,
+      idempotencia: { yaProcesado: async (i) => vistos.has(i), marcarProcesado: async (i) => void vistos.add(i) },
+      manejadores: { CuentaEliminada: async () => void n++ },
+    });
+    const e = ev(ID);
+    await h({ Records: [sns(e)] } as never);
+    await h({ Records: [sns(e)] } as never);
+    assert.equal(n, 1);
   });
 });

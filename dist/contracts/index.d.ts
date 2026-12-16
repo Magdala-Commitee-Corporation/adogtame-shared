@@ -153,6 +153,7 @@ export declare const contratos: {
                     vacunasAlDia: import("zod").ZodBoolean;
                     esterilizado: import("zod").ZodBoolean;
                     caracteristicas: import("zod").ZodNullable<import("zod").ZodString>;
+                    descripcion: import("zod").ZodOptional<import("zod").ZodNullable<import("zod").ZodString>>;
                     necesidadesEspeciales: import("zod").ZodNullable<import("zod").ZodString>;
                     fechaPublicacion: import("zod").ZodISODateTime;
                     fotoPrincipal: import("zod").ZodNullable<import("zod").ZodString>;
@@ -195,6 +196,16 @@ export declare const contratos: {
                     publicadorEliminado: import("zod").ZodBoolean;
                     fotoPrincipal: import("zod").ZodNullable<import("zod").ZodString>;
                     fechaPublicacion: import("zod").ZodISODateTime;
+                    fechaNacimiento: import("zod").ZodISODate;
+                    tamano: import("zod").ZodEnum<{
+                        grande: "grande";
+                        mediano: "mediano";
+                        pequeno: "pequeno";
+                    }>;
+                    sexo: import("zod").ZodEnum<{
+                        hembra: "hembra";
+                        macho: "macho";
+                    }>;
                 }, import("zod/v4/core").$strip>>;
             }, import("zod/v4/core").$strip>;
         };

@@ -11,6 +11,9 @@ export declare const manejarErrores: (servicio: string, logger?: Logger) => Erro
 export declare const rutaNoEncontrada: () => Response;
 /**
  * Crea la app de Hono de un servicio ya configurada: middleware `identidad()` en todas las rutas,
+ * comprobación de `Origin` contra CSRF (`verificarOrigen`; `origenes: false` la desactiva),
  * `onError` y `notFound` con el contrato de errores. Las rutas públicas ven `c.var.identidad` (o `null`).
  */
-export declare const crearApp: <E extends EntornoIdentidad = EntornoIdentidad>(servicio: string, logger?: Logger) => Hono<E, import("hono/types").BlankSchema, "/">;
+export declare const crearApp: <E extends EntornoIdentidad = EntornoIdentidad>(servicio: string, logger?: Logger, opciones?: {
+    origenes?: readonly string[] | false;
+}) => Hono<E, import("hono/types").BlankSchema, "/">;

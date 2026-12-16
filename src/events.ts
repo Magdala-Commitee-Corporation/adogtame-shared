@@ -1,5 +1,5 @@
 import { PublishCommand, SNSClient } from "@aws-sdk/client-sns";
-import type { SQSBatchResponse, SQSEvent } from "aws-lambda";
+import type { SNSEvent, SQSBatchResponse, SQSEvent } from "aws-lambda";
 import { type EventoDe, type TipoEvento, eventosSchemas } from "./contracts/eventos.js";
 import { type Logger, crearLogger } from "./logger.js";
 
@@ -70,17 +70,31 @@ export const leerEvento = (cuerpo: string): { evento: unknown; tipoAtributo?: st
   return { evento: raiz };
 };
 
+/** Registro de un evento de Lambda: de SQS (`body`) o de SNS (`Sns.Message`). */
+type RegistroEntrada = { id: string; cuerpo: string };
+
+const esEventoSns = (event: SQSEvent | SNSEvent): event is SNSEvent =>
+  Array.isArray(event.Records) && event.Records.length > 0 && "Sns" in (event.Records[0] as object);
+
+/** Reconstruye el sobre de SNS que `leerEvento` entiende a partir de un registro de Lambda de SNS. */
+const cuerpoDeSns = (r: SNSEvent["Records"][number]) =>
+  JSON.stringify({ Message: r.Sns.Message, MessageAttributes: Object.fromEntries(Object.entries(r.Sns.MessageAttributes ?? {}).map(([k, v]) => [k, { Value: v.Value }])) });
+
 /**
- * Crea el manejador de Lambda de una cola SQS. Por cada registro: valida el evento con su esquema,
- * descarta el ya procesado (`idempotencia`), descarta el más antiguo que el último aplicado a la
- * entidad (`orden`), ejecuta el manejador y marca como procesado. Los tipos sin manejador se
- * ignoran. Si un registro falla, solo ese vuelve a la cola (`batchItemFailures`); tras 5 intentos
- * va a la DLQ. Un evento con formato inválido se descarta (no se reintenta).
+ * Crea el manejador de Lambda de un consumidor de eventos. Acepta los dos orígenes:
+ * - **SNS directo** (`Records[].Sns`, suscripción de Lambda al tema): si algún registro falla, lanza el error
+ *   después de procesar los demás para que Lambda reintente la invocación (asíncrona, 2 reintentos) y, agotados,
+ *   la deje en la DLQ de fallos. La idempotencia evita repetir lo ya aplicado.
+ * - **SQS** (`Records[].body`): devuelve `batchItemFailures`; solo el registro fallido vuelve a la cola.
+ *
+ * Por cada registro: valida el evento con su esquema, descarta el ya procesado (`idempotencia`), descarta el
+ * más antiguo que el último aplicado a la entidad (`orden`), ejecuta el manejador y marca como procesado.
+ * Los tipos sin manejador se ignoran. Un evento con formato inválido se descarta (no se reintenta).
  *
  * @example
- * export const handler = crearConsumidorSqs({ servicio: "auth", manejadores: { RescatistaAprobado: aplicarRol } });
+ * export const handler = crearConsumidorEventos({ servicio: "auth", manejadores: { RescatistaAprobado: aplicarRol } });
  */
-export const crearConsumidorSqs = (opciones: OpcionesConsumidor) => {
+export const crearConsumidorEventos = (opciones: OpcionesConsumidor) => {
   const logger = opciones.logger ?? crearLogger(opciones.servicio);
 
   const procesar = async (cuerpo: string, messageId: string) => {
@@ -117,21 +131,40 @@ export const crearConsumidorSqs = (opciones: OpcionesConsumidor) => {
     logger.info("evento aplicado", { tipo, idEvento: evento.idEvento });
   };
 
-  return async (event: SQSEvent): Promise<SQSBatchResponse> => {
+  const procesarTodos = async (registros: RegistroEntrada[]) => {
     // Por fecha del evento, para que dentro de un lote se apliquen en orden.
-    const registros = [...event.Records].sort((a, b) => fechaDe(a.body) - fechaDe(b.body));
-    const fallidos: { itemIdentifier: string }[] = [];
-    for (const registro of registros) {
+    const ordenados = [...registros].sort((a, b) => fechaDe(a.cuerpo) - fechaDe(b.cuerpo));
+    const fallidos: string[] = [];
+    let primerError: unknown;
+    for (const registro of ordenados) {
       try {
-        await procesar(registro.body, registro.messageId);
+        await procesar(registro.cuerpo, registro.id);
       } catch (error) {
-        logger.error("falló el procesamiento de un evento", { messageId: registro.messageId, error: String(error) });
-        fallidos.push({ itemIdentifier: registro.messageId });
+        logger.error("falló el procesamiento de un evento", { messageId: registro.id, error: String(error) });
+        fallidos.push(registro.id);
+        primerError ??= error;
       }
     }
-    return { batchItemFailures: fallidos };
+    return { fallidos, primerError };
   };
+
+  function manejador(event: SQSEvent): Promise<SQSBatchResponse>;
+  function manejador(event: SNSEvent): Promise<void>;
+  function manejador(event: SQSEvent | SNSEvent): Promise<SQSBatchResponse | void>;
+  async function manejador(event: SQSEvent | SNSEvent): Promise<SQSBatchResponse | void> {
+    if (esEventoSns(event)) {
+      const { fallidos, primerError } = await procesarTodos(event.Records.map((r) => ({ id: r.Sns.MessageId, cuerpo: cuerpoDeSns(r) })));
+      if (fallidos.length) throw primerError instanceof Error ? primerError : new Error(String(primerError));
+      return;
+    }
+    const { fallidos } = await procesarTodos((event as SQSEvent).Records.map((r) => ({ id: r.messageId, cuerpo: r.body })));
+    return { batchItemFailures: fallidos.map((itemIdentifier) => ({ itemIdentifier })) };
+  }
+  return manejador;
 };
+
+/** Nombre anterior (v0.1.0). Igual que `crearConsumidorEventos`; acepta SQS y SNS. */
+export const crearConsumidorSqs = crearConsumidorEventos;
 
 const fechaDe = (cuerpo: string) => {
   try {
