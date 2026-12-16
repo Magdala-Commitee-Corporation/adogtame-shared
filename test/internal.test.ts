@@ -98,5 +98,8 @@ describe("conErroresComoDependencia", () => {
     const c = conErroresComoDependencia(falla(new Error("boom")), { errores: "todos", mensaje: "No pudimos comprobarlo.", alFallar: (e) => vistos.push(e) });
     await assert.rejects(c.llamar(), (e: ApiError) => e.status === 503 && e.message === "No pudimos comprobarlo.");
     assert.equal(vistos.length, 1);
+    // Aunque el cliente ya lance DEPENDENCIA_NO_DISPONIBLE (502), el llamante recibe 503 con su mensaje.
+    const caido = conErroresComoDependencia(falla(new ApiError(502, "DEPENDENCIA_NO_DISPONIBLE", "x")), { errores: "todos", mensaje: "No pudimos comprobarlo." });
+    await assert.rejects(caido.llamar(), (e: ApiError) => e.status === 503 && e.message === "No pudimos comprobarlo.");
   });
 });

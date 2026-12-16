@@ -203,8 +203,8 @@ export const conErroresComoDependencia = <C extends { llamar: (...args: any[]) =
         const interno = error instanceof ApiError && error.codigo === "ERROR_INTERNO";
         if (opciones.errores === "todos" || interno) {
           opciones.alFallar?.(error);
-          if (error instanceof ApiError && error.codigo === "DEPENDENCIA_NO_DISPONIBLE") throw error;
-          throw dependenciaNoDisponible(opciones.estado ?? (interno ? 502 : 503), opciones.mensaje);
+          // `errores: "todos"` siempre responde 503 (o `estado`) con el mismo mensaje; un error interno, 502.
+          throw dependenciaNoDisponible(opciones.estado ?? (opciones.errores === "todos" ? 503 : 502), opciones.mensaje);
         }
         throw error;
       }
