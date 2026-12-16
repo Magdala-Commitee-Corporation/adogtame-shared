@@ -345,3 +345,8 @@ npm run build    # genera dist/ (se versiona)
 ```
 
 Para publicar una versión: `npm run build`, commit con `dist/`, etiqueta `vX.Y.Z` y `git push --tags`. Commits en español, convencionales.
+
+## CI y pruebas
+
+- Convenciones de pruebas de todos los repos: [`TESTING.md`](TESTING.md).
+- **CI** (`.github/workflows/ci.yml`): en cada *push* y *pull request* corre `npm ci`, `typecheck`, `npm test` y comprueba que `dist/` esté al día (`npm run build` y `git diff --exit-code -- dist`). Si falla ese paso, ejecuta `npm run build` y sube `dist/`. Esta librería no se despliega.
